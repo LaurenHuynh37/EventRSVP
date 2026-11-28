@@ -1,0 +1,19 @@
+# Render blueprint: builds the React front end, then serves it and the API with gunicorn.
+services:
+  - type: web
+    name: eventrsvp
+    runtime: python
+    buildCommand: pip install -r requirements.txt && cd web && npm ci && npm run build
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: PYTHON_VERSION
+        value: 3.13.0
+      # Secrets: enter these in the Render dashboard, never in the repo.
+      - key: Supabase_URL
+        sync: false
+      - key: Supabase_Service_Key
+        sync: false
+      - key: Supabase_Anon_Key
+        sync: false

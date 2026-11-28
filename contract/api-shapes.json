@@ -1,0 +1,98 @@
+{
+  "_about": "One example payload per API response. The backend test (tests/test_contract.py) fails if a real response has different keys; the web front end builds its types and test fixtures from this same file, so the two sides cannot drift apart. Values are examples only.",
+  "event": {
+    "id": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+    "hostId": "0a9b3c1d-2e4f-4a6b-8c7d-9e0f1a2b3c4d",
+    "title": "Launch party",
+    "description": "Cake at 7.",
+    "location": "HQ, 1 Main St",
+    "startsAt": "2099-12-01T18:00:00+00:00",
+    "timeZone": "America/New_York",
+    "capacity": 8,
+    "createdAt": "2026-10-01T12:00:00+00:00",
+    "updatedAt": "2026-10-01T12:00:00+00:00"
+  },
+  "hostListItem": {
+    "id": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+    "hostId": "0a9b3c1d-2e4f-4a6b-8c7d-9e0f1a2b3c4d",
+    "title": "Launch party",
+    "description": "Cake at 7.",
+    "location": "HQ, 1 Main St",
+    "startsAt": "2099-12-01T18:00:00+00:00",
+    "timeZone": "America/New_York",
+    "capacity": 8,
+    "createdAt": "2026-10-01T12:00:00+00:00",
+    "updatedAt": "2026-10-01T12:00:00+00:00",
+    "role": "host",
+    "counts": {
+      "going": 3,
+      "waitlisted": 1,
+      "maybe": 1,
+      "declined": 0,
+      "pending": 2
+    }
+  },
+  "guestListItem": {
+    "id": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+    "hostId": "0a9b3c1d-2e4f-4a6b-8c7d-9e0f1a2b3c4d",
+    "title": "Launch party",
+    "description": "Cake at 7.",
+    "location": "HQ, 1 Main St",
+    "startsAt": "2099-12-01T18:00:00+00:00",
+    "timeZone": "America/New_York",
+    "capacity": 8,
+    "createdAt": "2026-10-01T12:00:00+00:00",
+    "updatedAt": "2026-10-01T12:00:00+00:00",
+    "role": "guest",
+    "myStatus": "going"
+  },
+  "guest": {
+    "id": "b7e0a1c2-5d3f-4b8a-9c6e-1f2a3b4c5d6e",
+    "eventId": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+    "userId": null,
+    "email": "newcomer@example.com",
+    "name": "Newt",
+    "status": "waitlisted",
+    "inviteToken": "Qm3xk2lVn0pT7yAaWc9uR4sD6fGhJ1bE8oZiXvNtKwY",
+    "respondedAt": "2026-10-02T09:30:00+00:00",
+    "createdAt": "2026-10-01T12:05:00+00:00"
+  },
+  "rsvp": {
+    "id": "b7e0a1c2-5d3f-4b8a-9c6e-1f2a3b4c5d6e",
+    "eventId": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+    "email": "newcomer@example.com",
+    "name": "Newt",
+    "status": "waitlisted"
+  },
+  "inviteLink": {
+    "event": {
+      "id": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+      "hostId": "0a9b3c1d-2e4f-4a6b-8c7d-9e0f1a2b3c4d",
+      "title": "Launch party",
+      "description": "Cake at 7.",
+      "location": "HQ, 1 Main St",
+      "startsAt": "2099-12-01T18:00:00+00:00",
+      "timeZone": "America/New_York",
+      "capacity": 8,
+      "createdAt": "2026-10-01T12:00:00+00:00",
+      "updatedAt": "2026-10-01T12:00:00+00:00"
+    },
+    "rsvp": {
+      "id": "b7e0a1c2-5d3f-4b8a-9c6e-1f2a3b4c5d6e",
+      "eventId": "6f1d2c9e-0b7a-4e57-9d2a-3c5b8a1e7f10",
+      "email": "newcomer@example.com",
+      "name": "Newt",
+      "status": "waitlisted"
+    }
+  },
+  "config": {
+    "supabaseUrl": "https://example-project.supabase.co",
+    "supabaseAnonKey": "public-anon-key"
+  },
+  "error": {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "Event not found."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+pytest
+flask
+supabase
+python-dotenv
+tzdata
+gunicorn
