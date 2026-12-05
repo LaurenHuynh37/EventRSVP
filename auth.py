@@ -14,6 +14,10 @@ Like events.py, nothing here imports Supabase: the repo it is handed does
 the real work, so it can be tested with tests/fake_repository.py.
 """
 
+import logging
+
+log = logging.getLogger(__name__)
+
 
 def parseBearerToken(headerValue):
     """Pull the token out of an "Authorization" header, or None if there
@@ -34,5 +38,9 @@ def resolveActor(token, repo):
     """
     userId = repo.getUserIdFromToken(token)
     if userId is None:
+        log.debug("login token rejected")  # never log the token itself
         return None
-    return repo.getProfile(userId)
+    profile = repo.getProfile(userId)
+    if profile is None:
+        log.warning("user %s has a valid token but no profile row", userId)
+    return profile

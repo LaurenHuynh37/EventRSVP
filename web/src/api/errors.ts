@@ -1,6 +1,7 @@
 // Every failure a screen can meet, as one type with a stable `code`.
 //   the server's own codes:  BAD_REQUEST, UNAUTHORIZED, PERMISSION_DENIED,
-//                            NOT_FOUND, METHOD_NOT_ALLOWED, SERVER_MISCONFIGURED
+//                            NOT_FOUND, METHOD_NOT_ALLOWED, SERVER_MISCONFIGURED,
+//                            DATABASE_UNAVAILABLE (503), INTERNAL_ERROR (500)
 //   ours:                    NETWORK (couldn't reach the server at all),
 //                            SERVER_ERROR (it answered, but not with our JSON)
 
