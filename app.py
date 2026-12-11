@@ -22,16 +22,39 @@ Run:  python3 app.py        -> http://127.0.0.1:5002
 
 import base64
 import json
+import logging
 import os
+import time
 
+import httpx
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
+from postgrest.exceptions import APIError as PostgrestError
+from supabase import AuthError
+from werkzeug.exceptions import HTTPException
 
 import auth
 import events
 import repository
 
 PORT = 5002  # 5000 is macOS's AirPlay Receiver (and the older mini-projects); 5001 is NoteShare
+
+# Logging is set up once, here; every other file just does
+# logging.getLogger(__name__). Everything goes to stderr, which is what Render
+# (and the terminal, locally) shows. Set LOG_LEVEL=DEBUG to see more.
+#
+# NEVER log: bearer tokens, invite tokens, Supabase keys, request bodies,
+# guest emails or names. Ids (UUIDs) are fine.
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+log = logging.getLogger(__name__)
+
+# Errors that mean "Supabase (or the network to it) failed", as opposed to a
+# bug in our own code. AuthError here is NOT a bad login token -- repository.py
+# already turns those into None -- so one reaching app.py is a real failure.
+SUPABASE_ERRORS = (PostgrestError, httpx.HTTPError, AuthError)
 
 # The built front end (cd web && npm run build) is served straight from here.
 app = Flask(__name__, static_folder="web/dist", static_url_path="")
@@ -57,15 +80,59 @@ EVENT_ERROR_RESPONSES = {
 }
 
 
+def routeForLog():
+    """The route pattern, like /api/invites/<token> -- never the real path,
+    which can hold an invite token (a secret) or ids."""
+    return request.url_rule.rule if request.url_rule else "<no route>"
+
+
+@app.before_request
+def startTimer():
+    g.startedAt = time.perf_counter()
+
+
+@app.after_request
+def logRequest(response):
+    # Only the API: the front end's static files would drown everything else.
+    if isApiPath():
+        elapsedMs = (time.perf_counter() - g.get("startedAt", time.perf_counter())) * 1000
+        log.info("%s %s -> %s (%.0f ms)", request.method, routeForLog(), response.status_code, elapsedMs)
+    return response
+
+
 @app.errorhandler(ApiError)
 def handleApiError(error):
+    log.info("%s %s: %s %s", request.method, routeForLog(), error.code, error.message)
     return jsonify({"error": {"code": error.code, "message": error.message}}), error.status
 
 
 @app.errorhandler(events.EventError)
 def handleEventError(error):
     code, status = EVENT_ERROR_RESPONSES[type(error)]
+    log.info("%s %s: %s %s", request.method, routeForLog(), code, error)
     return jsonify({"error": {"code": code, "message": str(error)}}), status
+
+
+@app.errorhandler(Exception)
+def handleUnexpectedError(error):
+    """Anything nothing else caught. Logged with its full traceback, and
+    always answered with our JSON, never Flask's HTML error page."""
+    # 404 / 405 have their own handlers above; any other HTTP error (413,
+    # 415...) is already a proper response, so let it through.
+    if isinstance(error, HTTPException):
+        return error
+    if isinstance(error, SUPABASE_ERRORS):
+        # postgrest's APIError carries Postgres's own code and message.
+        log.exception(
+            "Supabase request failed: %s %s (%s: %s)",
+            request.method,
+            routeForLog(),
+            getattr(error, "code", None) or type(error).__name__,
+            getattr(error, "message", None) or error,
+        )
+        return jsonify({"error": {"code": "DATABASE_UNAVAILABLE", "message": "The database isn't responding. Try again in a moment."}}), 503
+    log.exception("Unhandled error: %s %s", request.method, routeForLog())
+    return jsonify({"error": {"code": "INTERNAL_ERROR", "message": "Something went wrong on the server."}}), 500
 
 
 def isApiPath():
@@ -168,8 +235,10 @@ def getConfig():
     url = os.environ.get("Supabase_URL")
     anonKey = os.environ.get("Supabase_Anon_Key")
     if not url or not anonKey:
+        log.error("/api/config: Supabase_URL or Supabase_Anon_Key is not set")
         raise ApiError("SERVER_MISCONFIGURED", "Add Supabase_URL and Supabase_Anon_Key to the .env file.", 500)
     if isServiceKey(anonKey):
+        log.error("/api/config: Supabase_Anon_Key holds a SERVICE key; refusing to send it to the browser")
         raise ApiError(
             "SERVER_MISCONFIGURED",
             "Supabase_Anon_Key holds a service key. Put the anon (public) key there.",

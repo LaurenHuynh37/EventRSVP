@@ -18,12 +18,17 @@ repo-root .env that NoteShare uses works here too):
                            to a browser.
 """
 
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from supabase import AuthError, create_client
+
+# No logging per query: a failed query raises, and app.py logs it once, with
+# the traceback, as "Supabase request failed".
+log = logging.getLogger(__name__)
 
 
 def isUuid(value):
@@ -101,7 +106,8 @@ class SupabaseRepository:
         outage shows up as a server error instead of logging everyone out."""
         try:
             response = self.client.auth.get_user(token)
-        except AuthError:
+        except AuthError as error:
+            log.debug("Supabase rejected a login token: %s", error)
             return None
         return response.user.id if response and response.user else None
 
@@ -216,6 +222,7 @@ def makeRepository():
     url = os.environ.get("Supabase_URL")
     serviceKey = os.environ.get("Supabase_Service_Key")
     if not url or not serviceKey:
+        log.critical("Supabase_URL or Supabase_Service_Key is not set; no request can reach the database")
         raise RuntimeError(
             "Add Supabase_URL and Supabase_Service_Key to the .env file "
             "(the service key, not the anon key)."

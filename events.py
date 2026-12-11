@@ -24,6 +24,7 @@ Two kinds of guest reply, one rule. A registered guest replies logged in
 waitlist rules in rsvp.py can't differ between them.
 """
 
+import logging
 import re
 import secrets
 from datetime import datetime, timezone
@@ -46,6 +47,11 @@ EDITABLE_FIELDS = {"title", "description", "location", "startsAt", "timeZone", "
 # Deliberately loose: something@something. Real validation is the invite
 # email actually arriving, which is the front end's job.
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+$")
+
+# app.py configures logging. Here we only record what HAPPENED (created,
+# invited, replied, promoted), by id -- never emails, names or tokens.
+# Rejected requests aren't logged here: app.py logs every error once.
+log = logging.getLogger(__name__)
 
 
 class EventError(Exception):
@@ -234,6 +240,8 @@ def resettle(event, repo):
     changes = {new["id"]: new["status"] for old, new in zip(attendees, settled) if old["status"] != new["status"]}
     if changes:
         repo.setAttendeeStatuses(changes)
+        for attendeeId, status in changes.items():
+            log.info("event %s: attendee %s is now %s", event["id"], attendeeId, status)
 
 
 # ---------- events ----------
@@ -244,7 +252,9 @@ def createEvent(actor, fields, repo):
     requireFuture(cleaned["startsAt"])
     # The host is always the logged-in actor -- never something the client sent.
     newEvent = {"description": "", "location": "", "capacity": None, **cleaned}
-    return repo.createEvent(actor["id"], newEvent)
+    created = repo.createEvent(actor["id"], newEvent)
+    log.info("event %s created by %s", created["id"], actor["id"])
+    return created
 
 
 def getEvent(actor, eventId, repo):
@@ -292,6 +302,7 @@ def updateEvent(actor, eventId, fields, repo):
     if "startsAt" in cleaned and instant(cleaned["startsAt"]) != instant(event["startsAt"]):
         requireFuture(cleaned["startsAt"])
     updated = repo.updateEvent(eventId, cleaned)
+    log.info("event %s updated by %s: %s", eventId, actor["id"], ", ".join(sorted(cleaned)))
     if "capacity" in cleaned:
         resettle(updated, repo)  # more seats promotes people; fewer bumps them
     return updated
@@ -300,6 +311,7 @@ def updateEvent(actor, eventId, fields, repo):
 def deleteEvent(actor, eventId, repo):
     loadManageableEvent(actor, eventId, repo)
     repo.deleteEvent(eventId)
+    log.info("event %s deleted by %s", eventId, actor["id"])
 
 
 # ---------- inviting ----------
@@ -326,7 +338,9 @@ def inviteGuest(actor, eventId, email, repo):
         raise BadRequest("That email has already been invited.")
 
     userId = profile["id"] if profile else None
-    return repo.addAttendee(eventId, email, userId, secrets.token_urlsafe(32))
+    attendee = repo.addAttendee(eventId, email, userId, secrets.token_urlsafe(32))
+    log.info("event %s: attendee %s invited (%s)", eventId, attendee["id"], "registered" if userId else "link only")
+    return attendee
 
 
 def listAttendees(actor, eventId, repo):
@@ -343,6 +357,7 @@ def revokeInvite(actor, eventId, attendeeId, repo):
     if not any(guest["id"] == attendeeId for guest in repo.getAttendees(eventId)):
         raise NotFound("Invite not found.")  # also covers an invite from another event
     repo.removeAttendee(attendeeId)
+    log.info("event %s: attendee %s's invite revoked", eventId, attendeeId)
     resettle(event, repo)
 
 
@@ -372,6 +387,7 @@ def applyRsvp(event, attendee, requested, name, repo):
         fields["name"] = cleanName
     if fields:
         repo.updateAttendee(attendee["id"], fields)
+    log.info("event %s: attendee %s replied %s", event["id"], attendee["id"], requested)
 
     resettle(event, repo)
     current = next(guest for guest in repo.getAttendees(event["id"]) if guest["id"] == attendee["id"])
